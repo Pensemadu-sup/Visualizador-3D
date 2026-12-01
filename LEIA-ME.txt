@@ -1,0 +1,3 @@
+Visualizador MAD.U SET (pré-análise). Os GLB em models/ são cópias idênticas dos enviados (renomeadas 2..12.glb).
+Para abrir: dentro desta pasta rode "npx serve" (ou "python3 -m http.server") e acesse o endereço mostrado.
+Sem servidor: abra index.html e use "Arquivo próprio" para escolher um .glb. Precisa de internet (three.js via CDN).

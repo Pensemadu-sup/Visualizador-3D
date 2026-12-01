@@ -1,0 +1,67 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MAD.U SET 3D — Visualizador (pré-análise)</title>
+<style>
+:root{--bg:#ece3dc;--ink:#231f20;--lilas:#7b78b8;--lar:#f39322;--card:#fff}
+*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:system-ui,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+#app{display:grid;grid-template-columns:1fr 300px;height:100%}
+@media(max-width:800px){#app{grid-template-columns:1fr;grid-template-rows:1fr auto}}
+#view{position:relative;min-height:0}canvas{display:block;width:100%;height:100%}
+#panel{padding:18px;background:var(--card);overflow:auto;border-left:1px solid #0001}
+h1{font-size:18px;margin:0 0 4px}small{color:#666}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button{font:inherit;border:2px solid var(--ink);background:#fff;border-radius:999px;padding:7px 14px;cursor:pointer;transition:.15s}
+button:hover{transform:translateY(-1px)}button.on{background:var(--lilas);color:#fff;border-color:var(--lilas)}
+button[disabled]{opacity:.35;cursor:not-allowed}
+#info{font-size:13px;line-height:1.5;background:var(--bg);border-radius:12px;padding:10px}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:#ece3dccc;font-weight:600}
+</style></head><body><div id="app"><div id="view"><div id="load">Carregando…</div></div>
+<div id="panel"><h1>MAD.U <span style="color:var(--lilas)">SET</span> 3D</h1><small>Visualizador dos GLB originais — sem alterações</small>
+<h3>Base</h3><div class="row" id="bases"></div>
+<h3>Vista</h3><div class="row" id="views"></div>
+<h3>Arquivo próprio</h3><input type="file" id="file" accept=".glb"><div id="info" style="margin-top:12px">Clique numa peça para destacá-la.</div></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import*as T from 'three';
+import{OrbitControls}from 'three/addons/controls/OrbitControls.js';
+import{GLTFLoader}from 'three/addons/loaders/GLTFLoader.js';
+import{RoomEnvironment}from 'three/addons/environments/RoomEnvironment.js';
+const view=document.getElementById('view'),load=document.getElementById('load'),info=document.getElementById('info');
+const r=new T.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+r.toneMapping=T.ACESFilmicToneMapping;view.appendChild(r.domElement);
+const sc=new T.Scene();sc.background=new T.Color(0xece3dc);
+sc.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment(),0.04).texture;
+const cam=new T.PerspectiveCamera(35,1,0.005,5);const ctl=new OrbitControls(cam,r.domElement);ctl.enableDamping=true;
+const dl=new T.DirectionalLight(0xffffff,1.6);dl.position.set(.3,.8,.4);dl.castShadow=true;dl.shadow.mapSize.set(2048,2048);
+Object.assign(dl.shadow.camera,{left:-.4,right:.4,top:.4,bottom:-.4,near:.1,far:2});sc.add(dl);
+const ground=new T.Mesh(new T.PlaneGeometry(3,3),new T.ShadowMaterial({opacity:.18}));ground.rotation.x=-Math.PI/2;ground.position.y=0.002;ground.receiveShadow=true;sc.add(ground);
+const loader=new GLTFLoader();let cur=null,size=new T.Vector3(),sel=null;
+const files={2:'2',3:'3',4:'4',6:'6',8:'8',10:'10',12:'12'};
+function fit(){const d=Math.max(size.x,size.z)*1.5;ctl.target.set(0,.01,0);setView('persp',d)}
+function setView(v,d=Math.max(size.x,size.z)*1.5){const p={persp:[.55,.9,.9],top:[0,1.6,.001],front:[0,.25,1.6],side:[1.6,.25,0]}[v];cam.position.set(p[0]*d,p[1]*d,p[2]*d);ctl.update()}
+function show(gltf,label){if(cur)sc.remove(cur);cur=gltf.scene;sel=null;
+ cur.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});
+ const b=new T.Box3().setFromObject(cur);b.getSize(size);fit();sc.add(cur);load.style.display='none';
+ let n=0;cur.traverse(o=>o.isMesh&&n++);
+ info.innerHTML=`<b>${label}</b><br>Dimensões (mm): ${(size.x*1000).toFixed(1)} × ${(size.z*1000).toFixed(1)} × ${(size.y*1000).toFixed(1)} (L×P×A)<br>Malhas: ${n}`}
+function open(k){load.style.display='grid';load.textContent='Carregando…';
+ loader.load('models/'+files[k]+'.glb',g=>show(g,k+' módulos'),undefined,()=>{load.innerHTML='Não foi possível carregar models/'+files[k]+'.glb.<br>Abra via servidor local (ex.: <code>npx serve</code>) ou use "Arquivo próprio".'})}
+const B=document.getElementById('bases');
+[1,2,3,4,6,8,10,12].forEach(k=>{const b=document.createElement('button');b.textContent=k+(k==1?' (sem modelo)':'');
+ if(k==1)b.disabled=true;else b.onclick=()=>{[...B.children].forEach(x=>x.classList.remove('on'));b.classList.add('on');open(k)};B.appendChild(b)});
+const V=document.getElementById('views');
+[['persp','3D'],['top','Superior'],['front','Frontal'],['side','Lateral']].forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>setView(k);V.appendChild(b)});
+document.getElementById('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.arrayBuffer().then(buf=>loader.parse(buf,'',g=>show(g,f.name)))};
+const ray=new T.Raycaster(),m=new T.Vector2();let down=null;
+r.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+r.domElement.addEventListener('pointerup',e=>{if(!cur||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+ const rc=r.domElement.getBoundingClientRect();m.set((e.clientX-rc.left)/rc.width*2-1,-(e.clientY-rc.top)/rc.height*2+1);ray.setFromCamera(m,cam);
+ const h=ray.intersectObject(cur,true)[0];if(sel){sel.material=sel.userData.m0}
+ if(!h){sel=null;return}sel=h.object;sel.userData.m0=sel.material;
+ const mm=sel.material.clone();mm.emissive=new T.Color(0x7b78b8);mm.emissiveIntensity=.6;sel.material=mm;
+ const b=new T.Box3().setFromObject(sel),s=b.getSize(new T.Vector3());
+ info.innerHTML+=`<hr>Peça: <b>${sel.name||'(sem nome)'}</b><br>Material: ${sel.userData.m0.name}<br>Caixa (mm): ${(s.x*1000).toFixed(1)} × ${(s.z*1000).toFixed(1)} × ${(s.y*1000).toFixed(1)}`;info.scrollTop=1e5});
+function rs(){const w=view.clientWidth,h=view.clientHeight;r.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',rs);rs();B.children[1].click();
+r.setAnimationLoop(()=>{ctl.update();r.render(sc,cam)});
+</script></body></html>
